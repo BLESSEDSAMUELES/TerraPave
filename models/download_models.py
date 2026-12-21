@@ -1,33 +1,35 @@
 #!/usr/bin/env python3
 """
-TerraPave Model Manager & Weight Downloader
-Downloads baseline YOLO checkpoints and optimizes for edge inference (ONNX export).
+Fetch the generic YOLOv8n checkpoint into models/ and optionally export it to ONNX.
+
+Note: YOLOv8n is trained on COCO and cannot detect road defects. It only lets the pipeline
+run end to end. Road-defect weights come from scripts/train.py (saved as models/best.pt).
 """
 
-import os
-from ultralytics import YOLO
+import argparse
+import shutil
+from pathlib import Path
+
+MODELS_DIR = Path(__file__).resolve().parent
 
 
-def setup_models():
-    """Download baseline models and create models directory structure."""
-    models_dir = os.path.join(os.path.dirname(__file__), "models")
-    os.makedirs(models_dir, exist_ok=True)
+def setup_models(export_onnx=False):
+    from ultralytics import YOLO
 
-    print("[TerraPave] Preparing baseline detection models...")
-    model = YOLO("yolov8n.pt")
-    
-    # Export to ONNX format for accelerated cross-platform inference
-    onnx_target = os.path.join(models_dir, "yolov8n.onnx")
-    if not os.path.exists(onnx_target):
-        try:
-            print("[TerraPave] Exporting baseline YOLOv8n to ONNX format...")
-            model.export(format="onnx")
-        except Exception as e:
-            print(f"[TerraPave] ONNX export notice: {e}")
+    target = MODELS_DIR / "yolov8n.pt"
+    model = YOLO(str(target) if target.exists() else "yolov8n.pt")
+    if not target.exists() and Path(model.ckpt_path).exists():
+        shutil.copy2(model.ckpt_path, target)
+    print(f"[TerraPave] Baseline weights: {target}")
 
-    print("\n[TerraPave] Model setup completed successfully.")
-    print(f"Place custom road damage weights (e.g. RDD2020 / CRACK500) into: '{models_dir}/best.pt'\n")
+    if export_onnx:
+        exported = Path(YOLO(str(target)).export(format="onnx"))
+        print(f"[TerraPave] ONNX export: {exported}")
+
+    print(f"[TerraPave] Train road-defect weights with scripts/train.py; they will be installed at {MODELS_DIR / 'best.pt'}")
 
 
 if __name__ == "__main__":
-    setup_models()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--onnx", action="store_true", help="Also export the baseline model to ONNX")
+    setup_models(parser.parse_args().onnx)

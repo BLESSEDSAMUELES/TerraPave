@@ -1,10 +1,2 @@
-ultralytics
-opencv-python
-numpy
-matplotlib
-pillow
-scikit-learn
-requests
-torch
-torchvision
-python-dotenv
+# Runtime deps are declared in pyproject.toml. Install with: pip install -e ".[dev]"
+-e .[dev]

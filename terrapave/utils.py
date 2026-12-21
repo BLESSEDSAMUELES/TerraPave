@@ -6,53 +6,45 @@ from datetime import datetime
 import cv2
 import numpy as np
 
+from .defects import class_color, match_defect, severity_weight
+
+
+# Reference defect size as a fraction of the frame (~10k px on a 640x480 frame).
+REFERENCE_AREA_RATIO = 0.03
+# Frame area assumed when a detection only carries a pixel ``area`` (legacy callers).
+_LEGACY_FRAME_AREA = 640.0 * 480.0
+
+
+def _is_defect(detection):
+    if "is_defect" in detection:
+        return bool(detection["is_defect"])
+    return match_defect(detection["class_name"]) is not None
+
 
 def calculate_road_quality_score(detections):
     """
-    Calculate road quality score (0.0 to 1.0) based on detected defect severities.
+    Pavement Quality Index (PQI) in [0, 1] from detected defects (1.0 = no visible defects).
 
-    Args:
-        detections (list): List of detection objects with class names and confidences.
+    Q = max(0, 1 - sum_i w_i * c_i * clip(sqrt(a_i / a_ref), 0.8, 1.5))
 
-    Returns:
-        float: Road quality score (1.0 = pristine pavement, 0.0 = severe failure).
+    where a_i is the box area as a fraction of the frame, so the score does not depend on
+    camera resolution. Detections that are not road defects are ignored.
     """
-    if not detections:
-        return 1.0
-
-    severity_weights = {
-        "pothole": 0.45,
-        "manhole_subsidence": 0.35,
-        "alligator_crack": 0.30,
-        "transverse_crack": 0.20,
-        "longitudinal_crack": 0.15,
-        "crack": 0.20,
-        "debris": 0.15,
-        "plastic_debris": 0.10,
-        "rubber_debris": 0.10,
-        "construction_waste": 0.15,
-    }
-
     total_penalty = 0.0
-    for detection in detections:
-        cname = detection["class_name"].lower()
-        conf = float(detection["confidence"])
-        weight = 0.10
-        for k, w in severity_weights.items():
-            if k in cname:
-                weight = w
-                break
+    for det in detections:
+        if not _is_defect(det):
+            continue
+        if "area_ratio" in det:
+            area_ratio = float(det["area_ratio"])
+        else:
+            area_ratio = float(det.get("area", REFERENCE_AREA_RATIO * _LEGACY_FRAME_AREA)) / _LEGACY_FRAME_AREA
+        area_scale = float(np.clip((area_ratio / REFERENCE_AREA_RATIO) ** 0.5, 0.8, 1.5))
+        total_penalty += severity_weight(det["class_name"]) * float(det["confidence"]) * area_scale
 
-        # Area scale factor: larger defect boxes incur higher penalty
-        area = detection.get("area", 1000.0)
-        area_scale = min(1.5, max(0.8, (area / 10000.0) ** 0.5))
-        total_penalty += weight * conf * area_scale
-
-    # Quality score bounded in [0.0, 1.0]
     return float(np.clip(1.0 - total_penalty, 0.0, 1.0))
 
 
-def draw_detections(frame, detections, road_quality):
+def draw_detections(frame, detections, road_quality, simulated=False):
     """
     Render defect bounding boxes, labels, and quality HUD onto the video frame.
 
@@ -60,6 +52,7 @@ def draw_detections(frame, detections, road_quality):
         frame (numpy.ndarray): Input video frame.
         detections (list): List of detection dictionaries.
         road_quality (float): Road quality score (0-1).
+        simulated (bool): Mark the frame as synthetic so it is never mistaken for real footage.
 
     Returns:
         numpy.ndarray: Annotated video frame.
@@ -67,31 +60,10 @@ def draw_detections(frame, detections, road_quality):
     annotated = frame.copy()
     h, w = frame.shape[:2]
 
-    # Palette definition for distinct defect classes
-    colors = {
-        "pothole": (0, 0, 240),             # Vivid Red
-        "manhole_subsidence": (0, 75, 255),  # Deep Orange
-        "alligator_crack": (0, 140, 255),   # Bright Orange
-        "transverse_crack": (0, 200, 255),  # Gold/Yellow
-        "longitudinal_crack": (0, 225, 255),# Yellow
-        "crack": (0, 180, 255),             # Amber
-        "debris": (0, 220, 100),            # Emerald Green
-        "plastic_debris": (100, 255, 100),  # Light Green
-        "rubber_debris": (0, 255, 255),     # Yellow
-        "construction_waste": (220, 100, 220), # Violet
-    }
-
     for d in detections:
-        cname = d["class_name"].lower()
         bbox = d["bbox"]
         conf = d["confidence"]
-
-        # Match color
-        color = (255, 255, 255)
-        for k, c in colors.items():
-            if k in cname:
-                color = c
-                break
+        color = class_color(d["class_name"], _is_defect(d))
 
         x1, y1, x2, y2 = [int(v) for v in bbox]
         x1, y1 = max(0, x1), max(0, y1)
@@ -124,10 +96,13 @@ def draw_detections(frame, detections, road_quality):
     cv2.putText(annotated, f"TerraPave PQI: {road_quality:.2f} ({status_text})", (20, 38),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 2, cv2.LINE_AA)
 
-    # Timestamp & Telemetry Indicator
+    # Wall-clock time of processing (no GPS integration yet).
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    cv2.putText(annotated, f"GPS LIVE: {timestamp}", (w - 240, 30),
+    cv2.putText(annotated, timestamp, (w - 180, 30),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.45, (200, 200, 200), 1, cv2.LINE_AA)
+    if simulated:
+        cv2.putText(annotated, "SIMULATED DATA", (w - 180, 52),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 140, 255), 2, cv2.LINE_AA)
 
     return annotated
 
@@ -198,18 +173,23 @@ def create_sustainability_dashboard(analyzer, current_metrics):
     return panel
 
 
-def generate_synthetic_road_frame(frame_index=0, width=640, height=480):
+def generate_synthetic_road_frame(frame_index=0, width=640, height=480, return_annotations=False):
     """
-    Generate a dynamic synthetic road frame with perspective lanes and defects for camera-free testing.
+    Generate a synthetic road frame with perspective lanes and a moving pothole.
+
+    This is for UI development and pipeline smoke tests only; it is not a substitute for real
+    footage or model evaluation.
 
     Args:
         frame_index (int): Time index for motion animation.
         width (int): Frame width.
         height (int): Frame height.
+        return_annotations (bool): Also return ground-truth detections for the drawn defects.
 
     Returns:
-        numpy.ndarray: Simulated road video frame.
+        numpy.ndarray, or (numpy.ndarray, list) when ``return_annotations`` is True.
     """
+    annotations = []
     frame = np.ones((height, width, 3), dtype=np.uint8)
     # Asphalt gradient
     for y in range(height):
@@ -253,4 +233,19 @@ def generate_synthetic_road_frame(frame_index=0, width=640, height=480):
         cv2.line(frame, (defect_x - radius, defect_y), (defect_x - radius - 15, defect_y + 10), (20, 20, 20), 2)
         cv2.line(frame, (defect_x + radius, defect_y), (defect_x + radius + 20, defect_y - 8), (20, 20, 20), 2)
 
+        x1, y1 = max(0, defect_x - radius), max(0, defect_y - radius)
+        x2, y2 = min(width - 1, defect_x + radius), min(height - 1, defect_y + radius)
+        area = float((x2 - x1) * (y2 - y1))
+        annotations.append({
+            "bbox": [float(x1), float(y1), float(x2), float(y2)],
+            "confidence": 1.0,
+            "class_id": 3,
+            "class_name": "pothole",
+            "area": area,
+            "area_ratio": area / float(width * height),
+            "is_defect": True,
+        })
+
+    if return_annotations:
+        return frame, annotations
     return frame
