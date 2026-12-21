@@ -1,94 +1,96 @@
 """
-TerraPave Road Defect & Anomaly Detector
-Leverages YOLO object detection with dynamic class mapping and temporal filtering.
+TerraPave road defect detector.
+
+Wraps an Ultralytics YOLO model and turns its output into structured, resolution-independent
+detections. Only detections whose class is a known road defect affect the quality score;
+anything else (e.g. cars and people from a COCO fallback model) is reported but ignored.
 """
 
+import logging
 import os
-import cv2
+from collections import deque
+
 import numpy as np
-from ultralytics import YOLO
+
+from .defects import match_defect
+
+logger = logging.getLogger(__name__)
 
 
 class RoadDetector:
-    # Standard Road Defect Classes
-    DEFAULT_DEFECT_CLASSES = [
-        "pothole",
-        "longitudinal_crack",
-        "transverse_crack",
-        "alligator_crack",
-        "debris",
-        "manhole_subsidence",
-    ]
+    FALLBACK_MODEL = "yolov8n.pt"
+    HISTORY_SIZE = 30
 
-    def __init__(self, model_path="models/best.pt", conf_threshold=0.35):
+    def __init__(self, model_path="models/best.pt", conf_threshold=0.35, model=None):
         """
-        Initialize the TerraPave road anomaly detector.
-
         Args:
-            model_path (str): Path to trained YOLO model weights.
+            model_path (str): Path to trained road-defect YOLO weights.
             conf_threshold (float): Detection confidence threshold.
+            model: Optional pre-built model object (anything callable like ``ultralytics.YOLO``
+                with a ``names`` dict). Mainly useful for testing.
         """
         self.conf_threshold = conf_threshold
         self.model_path = model_path
-        self.model, self.is_custom_model = self._load_model(model_path)
+        if model is not None:
+            self.model, self.is_custom_model = model, True
+        else:
+            self.model, self.is_custom_model = self._load_model(model_path)
         self.class_names = self._resolve_class_names()
-        self.detection_history = []
+        self.detection_history = deque(maxlen=self.HISTORY_SIZE)
 
     def _load_model(self, model_path):
-        """Load YOLO model weights, falling back to base YOLOv8n if custom weights are missing."""
-        if os.path.exists(model_path):
+        """Load custom weights, falling back to the generic COCO YOLOv8n model."""
+        from ultralytics import YOLO
+
+        if model_path and os.path.exists(model_path):
             try:
                 model = YOLO(model_path)
-                print(f"[TerraPave] Loaded custom road defect model from '{model_path}'")
+                logger.info("Loaded road defect model from '%s'", model_path)
                 return model, True
-            except Exception as e:
-                print(f"[TerraPave] Warning: Failed to load '{model_path}' ({e}). Falling back to YOLOv8n.")
+            except Exception as exc:  # noqa: BLE001 - report and fall back
+                logger.warning("Failed to load '%s' (%s); falling back.", model_path, exc)
 
-        fallback_path = "yolov8n.pt"
-        print(f"[TerraPave] Custom weights not found at '{model_path}'. Using base '{fallback_path}'.")
-        model = YOLO(fallback_path)
-        return model, False
+        logger.warning(
+            "No road-defect weights at '%s'. Using generic COCO '%s': it cannot detect road "
+            "defects, so road quality will stay at 1.0. Train one with scripts/train.py.",
+            model_path, self.FALLBACK_MODEL,
+        )
+        return YOLO(self.FALLBACK_MODEL), False
 
     def _resolve_class_names(self):
-        """Resolve class names dynamically from model metadata."""
-        if hasattr(self.model, "names") and isinstance(self.model.names, dict):
-            return [self.model.names[i] for i in sorted(self.model.names.keys())]
-        return self.DEFAULT_DEFECT_CLASSES
+        names = getattr(self.model, "names", None)
+        if isinstance(names, dict):
+            return [names[i] for i in sorted(names)]
+        if isinstance(names, (list, tuple)):
+            return list(names)
+        return []
 
-    def preprocess_frame(self, frame):
-        """Preprocess frame for YOLO inference."""
-        if frame is None or frame.size == 0:
+    @staticmethod
+    def validate_frame(frame):
+        """Ensure the frame is a non-empty HxWx3 array. Frames are passed to YOLO as BGR."""
+        if frame is None or not isinstance(frame, np.ndarray) or frame.size == 0:
             raise ValueError("Input frame is empty or invalid.")
-        return cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        if frame.ndim != 3 or frame.shape[2] != 3:
+            raise ValueError(f"Expected an HxWx3 BGR frame, got shape {frame.shape}.")
+        return frame
 
     def detect(self, frame):
         """
-        Detect road anomalies and debris in a video frame.
-
-        Args:
-            frame (numpy.ndarray): Input video frame in BGR format.
+        Detect road defects in a BGR video frame.
 
         Returns:
-            dict: Structured detection results including bounding boxes, quality score, and frame shape.
+            dict: ``detections`` (list), ``road_quality`` (float in [0, 1]), ``frame_shape``,
+            ``is_custom_model``.
         """
         from .utils import calculate_road_quality_score
 
-        processed_frame = self.preprocess_frame(frame)
-        results = self.model(processed_frame, conf=self.conf_threshold, verbose=False)
+        self.validate_frame(frame)
+        # Ultralytics expects numpy input in BGR order (as read by OpenCV); no conversion needed.
+        results = self.model(frame, conf=self.conf_threshold, verbose=False)
         detections = self.parse_detections(results, frame.shape)
         road_quality = calculate_road_quality_score(detections)
 
-        # Record history for temporal tracking
-        timestamp = cv2.getTickCount() / cv2.getTickFrequency()
-        self.detection_history.append({
-            "detections": detections,
-            "road_quality": road_quality,
-            "timestamp": timestamp,
-        })
-
-        # Maintain a sliding window of recent detections (30 frames)
-        if len(self.detection_history) > 30:
-            self.detection_history.pop(0)
+        self.detection_history.append({"detections": detections, "road_quality": road_quality})
 
         return {
             "detections": detections,
@@ -98,68 +100,55 @@ class RoadDetector:
         }
 
     def parse_detections(self, results, frame_shape):
-        """Parse YOLO prediction tensor into structured detection dictionaries."""
+        """Convert YOLO results into detection dictionaries."""
         detections = []
-        if not results or len(results) == 0:
+        if not results:
             return detections
 
-        first_res = results[0]
-        if first_res.boxes is not None and len(first_res.boxes) > 0:
-            boxes = first_res.boxes.xyxy.cpu().numpy()
-            confidences = first_res.boxes.conf.cpu().numpy()
-            class_ids = first_res.boxes.cls.cpu().numpy().astype(int)
+        boxes_obj = results[0].boxes
+        if boxes_obj is None or len(boxes_obj) == 0:
+            return detections
 
-            for i, box in enumerate(boxes):
-                cid = int(class_ids[i])
-                if self.is_custom_model and cid < len(self.class_names):
-                    cname = self.class_names[cid]
-                elif not self.is_custom_model:
-                    # For base COCO models, preserve actual COCO name (e.g. debris/vehicle)
-                    coco_name = self.model.names.get(cid, "object") if hasattr(self.model, "names") else "object"
-                    # Map obstacles/debris from COCO
-                    cname = coco_name
-                else:
-                    cname = f"defect_class_{cid}"
+        boxes = boxes_obj.xyxy.cpu().numpy()
+        confidences = boxes_obj.conf.cpu().numpy()
+        class_ids = boxes_obj.cls.cpu().numpy().astype(int)
+        frame_area = float(frame_shape[0] * frame_shape[1]) or 1.0
 
-                width = max(0.0, float(box[2] - box[0]))
-                height = max(0.0, float(box[3] - box[1]))
-                area = width * height
-
-                detections.append({
-                    "bbox": [float(x) for x in box],
-                    "confidence": float(confidences[i]),
-                    "class_id": cid,
-                    "class_name": str(cname),
-                    "area": area,
-                })
+        for box, conf, cid in zip(boxes, confidences, class_ids):
+            cid = int(cid)
+            cname = self.class_names[cid] if cid < len(self.class_names) else f"class_{cid}"
+            width = max(0.0, float(box[2] - box[0]))
+            height = max(0.0, float(box[3] - box[1]))
+            area = width * height
+            detections.append({
+                "bbox": [float(x) for x in box],
+                "confidence": float(conf),
+                "class_id": cid,
+                "class_name": str(cname),
+                "area": area,
+                "area_ratio": area / frame_area,
+                # A COCO fallback model never produces road defects, even if a label matches.
+                "is_defect": self.is_custom_model and match_defect(str(cname)) is not None,
+            })
 
         return detections
 
-    def get_detection_summary(self, detections):
+    @staticmethod
+    def get_detection_summary(detections):
         """
-        Summarize counts and aggregate severity for current detections.
-
-        Args:
-            detections (list): List of detection objects.
+        Count detections per class and compute an aggregate severity score over defects only.
 
         Returns:
-            tuple: (summary_dict, total_severity_score)
+            tuple: (counts by class name, total severity score)
         """
         summary = {}
         severity_score = 0.0
-
-        for detection in detections:
-            cname = detection["class_name"].lower()
-            conf = detection["confidence"]
+        for det in detections:
+            cname = det["class_name"].lower()
             summary[cname] = summary.get(cname, 0) + 1
-
-            if "pothole" in cname or "subsidence" in cname:
-                severity_score += conf * 2.5
-            elif "crack" in cname:
-                severity_score += conf * 1.5
-            elif "debris" in cname or "waste" in cname:
-                severity_score += conf * 1.0
-            else:
-                severity_score += conf * 0.5
-
+            if not det.get("is_defect", match_defect(cname) is not None):
+                continue
+            key = match_defect(cname)
+            factor = 2.5 if key in ("pothole", "manhole_subsidence") else 1.5 if key and "crack" in key else 1.0
+            severity_score += det["confidence"] * factor
         return summary, float(severity_score)
