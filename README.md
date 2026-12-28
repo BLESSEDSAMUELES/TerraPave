@@ -63,8 +63,16 @@ Useful flags: `--model PATH`, `--conf 0.35`, `--infer-every 3`, `--segment-km 0.
 
 ## Training road-defect weights (RDD2022)
 
-1. **Download** the [RDD2022 dataset](https://github.com/sekilab/RoadDamageDetector) and extract it, e.g. to `data/RDD2022/`
-   (expected layout: `data/RDD2022/<Country>/train/{images,annotations/xmls}`).
+**No local GPU?** Run [`notebooks/train_rdd2022.ipynb`](notebooks/train_rdd2022.ipynb) on Kaggle or
+[Colab](https://colab.research.google.com/github/BLESSEDSAMUELES/TerraPave/blob/main/notebooks/train_rdd2022.ipynb).
+It does every step below in the cloud and gives you one results zip. To run locally instead:
+
+1. **Download** the road-level part of [RDD2022](https://figshare.com/articles/dataset/RDD2022_-_The_multi-national_Road_Damage_Dataset_released_through_CRDDC_2022/21431547)
+   (Japan, India, Czech, United States, China MotorBike). Only those files are fetched from the 13.3 GB
+   figshare archive, and re-running the command resumes an interrupted download:
+   ```bash
+   python scripts/download_rdd2022.py --out data/RDD2022            # add --dry-run to see sizes first
+   ```
 2. **Convert** to YOLO format. Only D00/D10/D20/D40 are kept, and the train/val split is deterministic:
    ```bash
    python scripts/prepare_rdd2022.py --root data/RDD2022 --out datasets/rdd2022
@@ -77,6 +85,13 @@ Useful flags: `--model PATH`, `--conf 0.35`, `--infer-every 3`, `--segment-km 0.
    ```bash
    python scripts/evaluate.py --weights models/best.pt --data datasets/rdd2022/data.yaml
    ```
+
+5. **Demo GIF** from evenly sampled validation photos (not picked by how well the model does):
+   ```bash
+   python scripts/make_demo_gif.py --weights models/best.pt --data datasets/rdd2022
+   ```
+
+If training is interrupted, run the same `train.py` command with `--resume`.
 
 | RDD2022 code | TerraPave class | Severity weight |
 | :---: | :--- | :---: |
@@ -140,7 +155,8 @@ Each detection is a dict: `bbox`, `confidence`, `class_id`, `class_name`, `area`
 
 ```
 terrapave/        library: detector, defects taxonomy, scoring/rendering, analyzer, CLI
-scripts/          prepare_rdd2022.py, train.py, evaluate.py
+scripts/          download_rdd2022.py, prepare_rdd2022.py, train.py, evaluate.py, make_demo_gif.py
+notebooks/        train_rdd2022.ipynb (full training run on Kaggle or Colab)
 models/           download_models.py (weights are git-ignored)
 reports/          generated model cards
 tests/            unit tests (a fake YOLO model is used; no weights or network needed)
