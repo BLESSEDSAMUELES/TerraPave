@@ -55,6 +55,8 @@ def to_markdown(report):
         "",
         f"- Weights: `{report['weights']}`",
         f"- Data: `{report['data']}` (validation split)",
+        "- Caveat: this split also selected the best epoch, so scores are slightly optimistic. "
+        "RDD2022's official test labels are not public.",
         f"- Image size: {report['imgsz']} | Device: {report['device']} | Evaluated: {report['evaluated_at']}",
         "",
         "| Class | Precision | Recall | mAP@50 | mAP@50-95 |",
@@ -79,9 +81,15 @@ def main(argv=None):
 
     from ultralytics import YOLO
 
+    import torch
+
+    device_name = args.device or "auto"
+    if torch.cuda.is_available() and args.device != "cpu":
+        device_name = torch.cuda.get_device_name(0)
+
     metrics = YOLO(args.weights).val(data=args.data, imgsz=args.imgsz, device=args.device,
-                                     split="val", project="runs/val", exist_ok=True)
-    report = build_report(metrics, args.weights, args.data, args.imgsz, args.device or "auto")
+                                     split="val", project=str(Path("runs/val").resolve()), exist_ok=True)
+    report = build_report(metrics, args.weights, args.data, args.imgsz, device_name)
 
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
