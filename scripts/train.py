@@ -22,11 +22,11 @@ def main(argv=None):
     parser.add_argument("--project", default="runs/train", help="Directory that holds training runs")
     parser.add_argument("--name", default="rdd2022")
     parser.add_argument("--fraction", type=float, default=1.0, help="Share of training images to use")
-    parser.add_argument("--resume", action="store_true",
-                        help="Continue an interrupted run from its last checkpoint, if there is one")
+    parser.add_argument(
+        "--resume", action="store_true", help="Continue an interrupted run from its last checkpoint, if there is one"
+    )
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--install-to", default="models/best.pt",
-                        help="Copy best weights here (empty string to skip)")
+    parser.add_argument("--install-to", default="models/best.pt", help="Copy best weights here (empty string to skip)")
     args = parser.parse_args(argv)
 
     from ultralytics import YOLO

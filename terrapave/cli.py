@@ -32,17 +32,20 @@ DEMO_CANDIDATE_ROUTES = [
 
 def build_parser():
     parser = argparse.ArgumentParser(description="TerraPave: road defect detection & eco-routing demo")
-    parser.add_argument("--source", default="0",
-                        help="'0' for webcam, a video file path, or 'synthetic'")
-    parser.add_argument("--synthetic", action="store_true",
-                        help="Use the synthetic road simulation (ground-truth boxes, no model inference)")
+    parser.add_argument("--source", default="0", help="'0' for webcam, a video file path, or 'synthetic'")
+    parser.add_argument(
+        "--synthetic",
+        action="store_true",
+        help="Use the synthetic road simulation (ground-truth boxes, no model inference)",
+    )
     parser.add_argument("--model", default="models/best.pt", help="Path to road-defect YOLO weights")
     parser.add_argument("--output", default=None, help="Save the annotated video (e.g. output.avi)")
     parser.add_argument("--no-dashboard", action="store_true", help="Hide the telemetry dashboard panel")
     parser.add_argument("--conf", type=float, default=0.35, help="Detection confidence threshold")
     parser.add_argument("--infer-every", type=int, default=3, help="Run inference every N frames")
-    parser.add_argument("--segment-km", type=float, default=0.1,
-                        help="Distance attributed to each inference step for fuel estimates")
+    parser.add_argument(
+        "--segment-km", type=float, default=0.1, help="Distance attributed to each inference step for fuel estimates"
+    )
     parser.add_argument("--max-frames", type=int, default=None, help="Stop after N frames")
     parser.add_argument("--headless", action="store_true", help="Do not open GUI windows")
     parser.add_argument("-v", "--verbose", action="store_true", help="Debug logging")
@@ -51,7 +54,8 @@ def build_parser():
 
 def print_route_suggestion(analyzer, road_quality):
     suggestion = analyzer.suggest_alternative_route(
-        road_quality, DEMO_CANDIDATE_ROUTES,
+        road_quality,
+        DEMO_CANDIDATE_ROUTES,
         current_distance_km=DEMO_CURRENT_ROUTE["distance_km"],
         current_time_minutes=DEMO_CURRENT_ROUTE["time_minutes"],
     )
@@ -60,15 +64,19 @@ def print_route_suggestion(analyzer, road_quality):
     best = suggestion["best_route"]
     logger.info(
         "Eco-route (demo candidates): %s | %s | fuel saved %.3f L | CO2 saved %.3f kg | score %.2f",
-        best["name"], best["recommendation"], best["estimated_fuel_saving_liters"],
-        best["co2_saved_kg"], best["efficiency_score"],
+        best["name"],
+        best["recommendation"],
+        best["estimated_fuel_saving_liters"],
+        best["co2_saved_kg"],
+        best["efficiency_score"],
     )
 
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
-    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
-                        format="[%(name)s] %(levelname)s %(message)s")
+    logging.basicConfig(
+        level=logging.DEBUG if args.verbose else logging.INFO, format="[%(name)s] %(levelname)s %(message)s"
+    )
 
     use_synthetic = args.synthetic or args.source == "synthetic"
     cap = None
@@ -108,7 +116,8 @@ def main(argv=None):
 
             if use_synthetic:
                 frame, truth = generate_synthetic_road_frame(
-                    frame_count, frame_width, frame_height, return_annotations=True)
+                    frame_count, frame_width, frame_height, return_annotations=True
+                )
                 results = {"detections": truth, "road_quality": calculate_road_quality_score(truth)}
                 ran_inference = True
                 time.sleep(0.03)
@@ -124,15 +133,20 @@ def main(argv=None):
             if ran_inference:
                 metrics = analyzer.calculate_route_efficiency(results["road_quality"], args.segment_km)
 
-            annotated = draw_detections(frame, results["detections"], results["road_quality"],
-                                        simulated=use_synthetic)
+            annotated = draw_detections(frame, results["detections"], results["road_quality"], simulated=use_synthetic)
             fps = frame_count / max(0.001, time.time() - start_time)
 
             if frame_count % 30 == 0:
                 summary, severity = RoadDetector.get_detection_summary(results["detections"])
-                logger.info("frame %04d | %4.1f fps | PQI %.2f | %s | severity %.2f | excess fuel %.4f L",
-                            frame_count, fps, results["road_quality"], summary, severity,
-                            metrics["excess_fuel_wasted_liters"])
+                logger.info(
+                    "frame %04d | %4.1f fps | PQI %.2f | %s | severity %.2f | excess fuel %.4f L",
+                    frame_count,
+                    fps,
+                    results["road_quality"],
+                    summary,
+                    severity,
+                    metrics["excess_fuel_wasted_liters"],
+                )
 
             if writer is not None:
                 writer.write(annotated)
@@ -144,8 +158,16 @@ def main(argv=None):
             if show_dashboard:
                 panel = create_sustainability_dashboard(analyzer, metrics)
                 display = np.vstack([annotated, cv2.resize(panel, (annotated.shape[1], 280))])
-            cv2.putText(display, f"FPS: {fps:.1f}", (15, display.shape[0] - 15),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 255, 255), 1, cv2.LINE_AA)
+            cv2.putText(
+                display,
+                f"FPS: {fps:.1f}",
+                (15, display.shape[0] - 15),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.45,
+                (0, 255, 255),
+                1,
+                cv2.LINE_AA,
+            )
             cv2.imshow("TerraPave", display)
 
             key = cv2.waitKey(1) & 0xFF

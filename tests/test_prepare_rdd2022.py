@@ -9,13 +9,15 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-import prepare_rdd2022 as prep  # noqa: E402
+import prepare_rdd2022 as prep
 
 VOC = """<annotation>
   <size><width>600</width><height>600</height><depth>3</depth></size>
   {objects}
 </annotation>"""
-OBJ = "<object><name>{n}</name><bndbox><xmin>{a}</xmin><ymin>{b}</ymin><xmax>{c}</xmax><ymax>{d}</ymax></bndbox></object>"
+OBJ = (
+    "<object><name>{n}</name><bndbox><xmin>{a}</xmin><ymin>{b}</ymin><xmax>{c}</xmax><ymax>{d}</ymax></bndbox></object>"
+)
 
 
 def make_sample(root, country, stem, objects):
@@ -53,14 +55,12 @@ class TestPrepareRDD2022(unittest.TestCase):
             self.assertEqual(label[0], "2")
             self.assertIn("2: alligator_crack", (out / "data.yaml").read_text())
 
-            only_japan = prep.convert(root, Path(tmp) / "jp", val_fraction=0.0,
-                                      countries=["Japan"], drop_empty=True)
+            only_japan = prep.convert(root, Path(tmp) / "jp", val_fraction=0.0, countries=["Japan"], drop_empty=True)
             self.assertEqual(only_japan["images"], {"train": 1})
 
     def test_missing_annotations_raise(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaises(FileNotFoundError):
-                prep.convert(tmp, Path(tmp) / "out")
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(FileNotFoundError):
+            prep.convert(tmp, Path(tmp) / "out")
 
 
 if __name__ == "__main__":

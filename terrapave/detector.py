@@ -47,13 +47,14 @@ class RoadDetector:
                 model = YOLO(model_path)
                 logger.info("Loaded road defect model from '%s'", model_path)
                 return model, True
-            except Exception as exc:  # noqa: BLE001 - report and fall back
+            except Exception as exc:
                 logger.warning("Failed to load '%s' (%s); falling back.", model_path, exc)
 
         logger.warning(
             "No road-defect weights at '%s'. Using generic COCO '%s': it cannot detect road "
             "defects, so road quality will stay at 1.0. Train one with scripts/train.py.",
-            model_path, self.FALLBACK_MODEL,
+            model_path,
+            self.FALLBACK_MODEL,
         )
         return YOLO(self.FALLBACK_MODEL), False
 
@@ -120,16 +121,18 @@ class RoadDetector:
             width = max(0.0, float(box[2] - box[0]))
             height = max(0.0, float(box[3] - box[1]))
             area = width * height
-            detections.append({
-                "bbox": [float(x) for x in box],
-                "confidence": float(conf),
-                "class_id": cid,
-                "class_name": str(cname),
-                "area": area,
-                "area_ratio": area / frame_area,
-                # A COCO fallback model never produces road defects, even if a label matches.
-                "is_defect": self.is_custom_model and match_defect(str(cname)) is not None,
-            })
+            detections.append(
+                {
+                    "bbox": [float(x) for x in box],
+                    "confidence": float(conf),
+                    "class_id": cid,
+                    "class_name": str(cname),
+                    "area": area,
+                    "area_ratio": area / frame_area,
+                    # A COCO fallback model never produces road defects, even if a label matches.
+                    "is_defect": self.is_custom_model and match_defect(str(cname)) is not None,
+                }
+            )
 
         return detections
 

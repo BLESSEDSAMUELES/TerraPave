@@ -46,8 +46,11 @@ class TestRoadDetector(unittest.TestCase):
 
     def test_coco_fallback_objects_do_not_affect_quality(self):
         # A car and a person seen by a generic COCO model must not count as road damage.
-        detector = self.make(names=["person", "bicycle", "car"], custom=False,
-                             boxes=[(0, 0, 300, 300, 0.95, 2), (10, 10, 50, 120, 0.9, 0)])
+        detector = self.make(
+            names=["person", "bicycle", "car"],
+            custom=False,
+            boxes=[(0, 0, 300, 300, 0.95, 2), (10, 10, 50, 120, 0.9, 0)],
+        )
         res = detector.detect(np.zeros((480, 640, 3), np.uint8))
         self.assertEqual(len(res["detections"]), 2)
         self.assertFalse(any(d["is_defect"] for d in res["detections"]))

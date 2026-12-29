@@ -30,7 +30,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from terrapave.defects import DEFECT_CLASSES, RDD2022_CLASS_MAP  # noqa: E402
+from terrapave.defects import DEFECT_CLASSES, RDD2022_CLASS_MAP
 
 IMAGE_EXTS = (".jpg", ".jpeg", ".png")
 
@@ -93,8 +93,13 @@ def convert(root, out, val_fraction=0.1, countries=None, drop_empty=False):
         (out / "images" / split).mkdir(parents=True, exist_ok=True)
         (out / "labels" / split).mkdir(parents=True, exist_ok=True)
 
-    stats = {"images": Counter(), "boxes": Counter(), "skipped_labels": Counter(),
-             "missing_images": 0, "empty_images": 0}
+    stats = {
+        "images": Counter(),
+        "boxes": Counter(),
+        "skipped_labels": Counter(),
+        "missing_images": 0,
+        "empty_images": 0,
+    }
 
     xml_files = sorted(root.glob("*/train/annotations/xmls/*.xml"))
     if not xml_files:

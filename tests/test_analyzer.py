@@ -40,11 +40,14 @@ class TestSustainabilityAnalyzer(unittest.TestCase):
             {"name": "Pristine Highway", "quality": 0.95, "distance_km": 10.0, "time_minutes": 12.0},
             {"name": "Broken Street", "quality": 0.30, "distance_km": 9.0, "time_minutes": 16.0},
         ]
-        s = self.analyzer.suggest_alternative_route(0.30, candidates, current_distance_km=10.0,
-                                                    current_time_minutes=15.0)
+        s = self.analyzer.suggest_alternative_route(
+            0.30, candidates, current_distance_km=10.0, current_time_minutes=15.0
+        )
         self.assertEqual(s["best_route"]["name"], "Pristine Highway")
-        expected_saving = self.analyzer.estimate_segment(0.30, 10.0)["current_fuel_liters"] - \
-            self.analyzer.estimate_segment(0.95, 10.0)["current_fuel_liters"]
+        expected_saving = (
+            self.analyzer.estimate_segment(0.30, 10.0)["current_fuel_liters"]
+            - self.analyzer.estimate_segment(0.95, 10.0)["current_fuel_liters"]
+        )
         self.assertAlmostEqual(s["best_route"]["estimated_fuel_saving_liters"], expected_saving, places=3)
         self.assertAlmostEqual(s["improvement_potential"], 0.65, places=3)
 
