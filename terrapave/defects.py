@@ -5,10 +5,10 @@ The class names below are the labels TerraPave models are trained with. RDD2022 
 mapped onto them by ``scripts/prepare_rdd2022.py``.
 """
 
-from typing import Dict, Optional
+from typing import Optional
 
 # RDD2022 damage code -> TerraPave class name
-RDD2022_CLASS_MAP: Dict[str, str] = {
+RDD2022_CLASS_MAP: dict[str, str] = {
     "D00": "longitudinal_crack",
     "D10": "transverse_crack",
     "D20": "alligator_crack",
@@ -20,7 +20,7 @@ DEFECT_CLASSES = ["longitudinal_crack", "transverse_crack", "alligator_crack", "
 
 # Per-class severity weight w_i used by the Pavement Quality Index.
 # These are heuristic weights (not calibrated against PCI/ASTM D6433 surveys).
-SEVERITY_WEIGHTS: Dict[str, float] = {
+SEVERITY_WEIGHTS: dict[str, float] = {
     "pothole": 0.45,
     "manhole_subsidence": 0.35,
     "alligator_crack": 0.30,

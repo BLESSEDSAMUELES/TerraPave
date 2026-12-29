@@ -13,6 +13,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install the ruff version pinned in pyproject.toml
+        run: python -m pip install "$(grep -oE 'ruff==[0-9.]+' pyproject.toml)"
+      - name: Check for mistakes
+        run: ruff check --output-format github .
+      - name: Check formatting
+        run: ruff format --check --diff .
+
   test:
     # Pinned: newer Ubuntu images have no Python 3.9 build.
     runs-on: ubuntu-24.04

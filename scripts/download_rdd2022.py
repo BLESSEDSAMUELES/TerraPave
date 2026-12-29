@@ -45,7 +45,7 @@ def fetch_range(start, end, attempts=8):
             return data, total
         except OSError as exc:
             error = exc
-            time.sleep(min(30, 2 ** attempt))
+            time.sleep(min(30, 2**attempt))
     raise OSError(f"bytes {start}-{end} failed after {attempts} attempts: {error}")
 
 
@@ -72,8 +72,8 @@ class TailFile(io.RawIOBase):
         start = self.pos - (self.total - len(self.tail))
         if start < 0:
             raise OSError("read outside the downloaded index")
-        chunk = self.tail[start:start + len(buffer)]
-        buffer[:len(chunk)] = chunk
+        chunk = self.tail[start : start + len(buffer)]
+        buffer[: len(chunk)] = chunk
         self.pos += len(chunk)
         return len(chunk)
 
@@ -102,8 +102,7 @@ def download_country(info, target, workers, chunk_bytes):
     have = target.stat().st_size if target.exists() else 0
     if have:
         print(f"  resuming at {have / 1e6:.0f} MB")
-    spans = [(base + a, base + min(a + chunk_bytes, info.file_size))
-             for a in range(have, info.file_size, chunk_bytes)]
+    spans = [(base + a, base + min(a + chunk_bytes, info.file_size)) for a in range(have, info.file_size, chunk_bytes)]
     done, started, reported = 0, time.time(), time.time()
     # map() yields chunks in order, so the file on disk is always a valid prefix to resume from.
     pool = ThreadPoolExecutor(workers)
@@ -117,8 +116,11 @@ def download_country(info, target, workers, chunk_bytes):
                     reported = time.time()
                     rate = done / (reported - started)
                     left = info.file_size - have - done
-                    print(f"  {(have + done) / 1e6:.0f}/{info.file_size / 1e6:.0f} MB  "
-                          f"{rate / 1e6:.2f} MB/s  ETA {left / rate / 60:.0f} min", flush=True)
+                    print(
+                        f"  {(have + done) / 1e6:.0f}/{info.file_size / 1e6:.0f} MB  "
+                        f"{rate / 1e6:.2f} MB/s  ETA {left / rate / 60:.0f} min",
+                        flush=True,
+                    )
     finally:
         pool.shutdown(wait=True, cancel_futures=True)
 
@@ -126,8 +128,11 @@ def download_country(info, target, workers, chunk_bytes):
 def extract_training_files(archive_path, country, out):
     """Extract <country>/train/** and return the number of files written."""
     with zipfile.ZipFile(archive_path) as archive:
-        members = [m for m in archive.infolist()
-                   if not m.is_dir() and PurePosixPath(m.filename).parts[:2] == (country, "train")]
+        members = [
+            m
+            for m in archive.infolist()
+            if not m.is_dir() and PurePosixPath(m.filename).parts[:2] == (country, "train")
+        ]
         if not members:
             raise ValueError(f"no {country}/train files in {archive_path}")
         for member in members:

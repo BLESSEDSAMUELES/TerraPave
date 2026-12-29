@@ -26,7 +26,10 @@ def setup_models(export_onnx=False):
         exported = Path(YOLO(str(target)).export(format="onnx"))
         print(f"[TerraPave] ONNX export: {exported}")
 
-    print(f"[TerraPave] Train road-defect weights with scripts/train.py; they will be installed at {MODELS_DIR / 'best.pt'}")
+    print(
+        "[TerraPave] Train road-defect weights with scripts/train.py; "
+        f"they will be installed at {MODELS_DIR / 'best.pt'}"
+    )
 
 
 if __name__ == "__main__":

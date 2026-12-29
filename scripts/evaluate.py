@@ -23,13 +23,15 @@ def build_report(metrics, weights, data, imgsz, device):
     per_class = []
     for idx, cls in enumerate(metrics.ap_class_index):
         p, r, ap50, ap = box.class_result(idx)
-        per_class.append({
-            "class": names[int(cls)],
-            "precision": round(float(p), 4),
-            "recall": round(float(r), 4),
-            "map50": round(float(ap50), 4),
-            "map50_95": round(float(ap), 4),
-        })
+        per_class.append(
+            {
+                "class": names[int(cls)],
+                "precision": round(float(p), 4),
+                "recall": round(float(r), 4),
+                "map50": round(float(ap50), 4),
+                "map50_95": round(float(ap), 4),
+            }
+        )
     return {
         "weights": str(weights),
         "data": str(data),
@@ -62,9 +64,10 @@ def to_markdown(report):
         "| Class | Precision | Recall | mAP@50 | mAP@50-95 |",
         "| :--- | ---: | ---: | ---: | ---: |",
     ]
+    keys = ("precision", "recall", "map50", "map50_95")
     for c in report["per_class"]:
-        lines.append(f"| {c['class']} | {c['precision']:.3f} | {c['recall']:.3f} | {c['map50']:.3f} | {c['map50_95']:.3f} |")
-    lines.append(f"| **all** | **{o['precision']:.3f}** | **{o['recall']:.3f}** | **{o['map50']:.3f}** | **{o['map50_95']:.3f}** |")
+        lines.append(f"| {c['class']} | " + " | ".join(f"{c[k]:.3f}" for k in keys) + " |")
+    lines.append("| **all** | " + " | ".join(f"**{o[k]:.3f}**" for k in keys) + " |")
     lat = report["latency_ms_per_image"]
     lines += ["", "Latency (ms/image): " + ", ".join(f"{k} {v}" for k, v in lat.items()), ""]
     return "\n".join(lines)
@@ -79,16 +82,21 @@ def main(argv=None):
     parser.add_argument("--out-dir", default="reports")
     args = parser.parse_args(argv)
 
-    from ultralytics import YOLO
-
     import torch
+    from ultralytics import YOLO
 
     device_name = args.device or "auto"
     if torch.cuda.is_available() and args.device != "cpu":
         device_name = torch.cuda.get_device_name(0)
 
-    metrics = YOLO(args.weights).val(data=args.data, imgsz=args.imgsz, device=args.device,
-                                     split="val", project=str(Path("runs/val").resolve()), exist_ok=True)
+    metrics = YOLO(args.weights).val(
+        data=args.data,
+        imgsz=args.imgsz,
+        device=args.device,
+        split="val",
+        project=str(Path("runs/val").resolve()),
+        exist_ok=True,
+    )
     report = build_report(metrics, args.weights, args.data, args.imgsz, device_name)
 
     out = Path(args.out_dir)

@@ -17,13 +17,16 @@ import cv2
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from terrapave import RoadDetector, draw_detections  # noqa: E402
+from terrapave import RoadDetector, draw_detections
 
 
 def sample_images(dataset, count, exclude=()):
     """Pick `count` evenly spaced validation images that contain at least one labelled defect."""
-    labels = [p for p in sorted((Path(dataset) / "labels" / "val").glob("*.txt"))
-              if p.stat().st_size and not p.name.startswith(tuple(exclude))]
+    labels = [
+        p
+        for p in sorted((Path(dataset) / "labels" / "val").glob("*.txt"))
+        if p.stat().st_size and not p.name.startswith(tuple(exclude))
+    ]
     if not labels:
         raise FileNotFoundError(f"no labelled validation images under {dataset}")
     count = min(count, len(labels))
@@ -38,8 +41,12 @@ def main(argv=None):
     parser.add_argument("--data", default="datasets/rdd2022", help="Prepared YOLO dataset directory")
     parser.add_argument("--out", default="assets/demo.gif")
     parser.add_argument("--count", type=int, default=12)
-    parser.add_argument("--exclude", nargs="*", default=["United_States"],
-                        help="Countries to leave out (the US photos are copyrighted Google Street View images)")
+    parser.add_argument(
+        "--exclude",
+        nargs="*",
+        default=["United_States"],
+        help="Countries to leave out (the US photos are copyrighted Google Street View images)",
+    )
     parser.add_argument("--conf", type=float, default=0.35)
     parser.add_argument("--size", type=int, default=480, help="Width and height of the GIF")
     parser.add_argument("--ms", type=int, default=1200, help="Milliseconds per photo")

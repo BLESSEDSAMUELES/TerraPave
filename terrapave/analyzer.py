@@ -4,14 +4,15 @@ Calculates fuel consumption penalties, excess emissions, carbon reduction, and o
 """
 
 from collections import deque
+
 import numpy as np
 
 
 class SustainabilityAnalyzer:
     # Industry constants for standard passenger/light commercial vehicles
-    DEFAULT_FUEL_CONSUMPTION_BASE = 8.0   # Liters per 100 km (at optimal speed on smooth asphalt)
-    CO2_PER_LITER_GASOLINE = 2.31         # kg CO2 emitted per liter of gasoline combusted
-    ANNUAL_TREE_CO2_ABSORPTION_KG = 21.77 # Average kg CO2 sequestered per mature urban tree/year
+    DEFAULT_FUEL_CONSUMPTION_BASE = 8.0  # Liters per 100 km (at optimal speed on smooth asphalt)
+    CO2_PER_LITER_GASOLINE = 2.31  # kg CO2 emitted per liter of gasoline combusted
+    ANNUAL_TREE_CO2_ABSORPTION_KG = 21.77  # Average kg CO2 sequestered per mature urban tree/year
 
     def __init__(self, base_fuel_rate=DEFAULT_FUEL_CONSUMPTION_BASE):
         """
@@ -55,10 +56,15 @@ class SustainabilityAnalyzer:
             "route_efficiency_score": round(quality, 3),
             "suggested_reroute": quality < self.REROUTE_QUALITY_THRESHOLD,
             "pavement_condition": (
-                "Excellent" if quality > 0.85 else
-                "Good" if quality > 0.70 else
-                "Fair" if quality > 0.50 else
-                "Poor" if quality > 0.30 else "Critical"
+                "Excellent"
+                if quality > 0.85
+                else "Good"
+                if quality > 0.70
+                else "Fair"
+                if quality > 0.50
+                else "Poor"
+                if quality > 0.30
+                else "Critical"
             ),
         }
 
@@ -75,8 +81,9 @@ class SustainabilityAnalyzer:
         self.route_quality_history.append(metrics["route_efficiency_score"])
         return metrics
 
-    def suggest_alternative_route(self, current_quality, available_routes,
-                                  current_distance_km=10.0, current_time_minutes=15.0):
+    def suggest_alternative_route(
+        self, current_quality, available_routes, current_distance_km=10.0, current_time_minutes=15.0
+    ):
         """
         Rank candidate routes to the same destination against the current route.
 
@@ -112,18 +119,24 @@ class SustainabilityAnalyzer:
             dist_score = min(1.0, ref_dist / dist)
             efficiency_score = quality * 0.55 + time_score * 0.30 + dist_score * 0.15
 
-            scored_routes.append({
-                **route,
-                "efficiency_score": round(efficiency_score, 3),
-                "estimated_fuel_liters": round(candidate_fuel, 3),
-                "estimated_fuel_saving_liters": round(fuel_saving, 3),
-                "co2_saved_kg": round(co2_saving, 3),
-                "recommendation": (
-                    "Highly Recommended" if efficiency_score >= 0.80 else
-                    "Recommended" if efficiency_score >= 0.65 else
-                    "Neutral" if efficiency_score >= 0.50 else "Avoid"
-                ),
-            })
+            scored_routes.append(
+                {
+                    **route,
+                    "efficiency_score": round(efficiency_score, 3),
+                    "estimated_fuel_liters": round(candidate_fuel, 3),
+                    "estimated_fuel_saving_liters": round(fuel_saving, 3),
+                    "co2_saved_kg": round(co2_saving, 3),
+                    "recommendation": (
+                        "Highly Recommended"
+                        if efficiency_score >= 0.80
+                        else "Recommended"
+                        if efficiency_score >= 0.65
+                        else "Neutral"
+                        if efficiency_score >= 0.50
+                        else "Avoid"
+                    ),
+                }
+            )
 
         scored_routes.sort(key=lambda r: r["efficiency_score"], reverse=True)
         best_route = scored_routes[0]

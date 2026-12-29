@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-import download_rdd2022 as dl  # noqa: E402
+import download_rdd2022 as dl
 
 TRAIN_IMAGE = "Japan/train/images/Japan_1.jpg"
 COUNTRIES = {
@@ -50,8 +50,7 @@ class TestDownloader(unittest.TestCase):
             self.requests.append((start, end))
             return self.blob[start:end], len(self.blob)
 
-        for patcher in (mock.patch.object(dl, "fetch_range", fake_fetch),
-                        mock.patch.object(dl, "TAIL_SIZE", 400)):
+        for patcher in (mock.patch.object(dl, "fetch_range", fake_fetch), mock.patch.object(dl, "TAIL_SIZE", 400)):
             patcher.start()
             self.addCleanup(patcher.stop)
         tmp = tempfile.TemporaryDirectory()
@@ -60,8 +59,20 @@ class TestDownloader(unittest.TestCase):
 
     def run_main(self, *extra):
         with mock.patch("sys.stdout", io.StringIO()):
-            return dl.main(["--out", str(self.out), "--countries", "Japan", "India",
-                            "--chunk-mb", "0.001", "--workers", "1", *extra])
+            return dl.main(
+                [
+                    "--out",
+                    str(self.out),
+                    "--countries",
+                    "Japan",
+                    "India",
+                    "--chunk-mb",
+                    "0.001",
+                    "--workers",
+                    "1",
+                    *extra,
+                ]
+            )
 
     def extracted(self):
         return {p.relative_to(self.out).as_posix() for p in self.out.rglob("*") if p.suffix in (".jpg", ".xml")}
@@ -103,7 +114,7 @@ class TestDownloader(unittest.TestCase):
 
     def test_corrupt_data_is_rejected(self):
         at = self.blob.index(TRAIN_IMAGE.encode()) + 500
-        self.blob = self.blob[:at] + bytes([self.blob[at] ^ 0xFF]) + self.blob[at + 1:]
+        self.blob = self.blob[:at] + bytes([self.blob[at] ^ 0xFF]) + self.blob[at + 1 :]
         self.assertEqual(self.run_main(), 1)
         self.assertFalse((self.out / "Japan.zip.part").exists())
         self.assertFalse((self.out / ".Japan.done").exists())
