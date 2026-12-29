@@ -1,0 +1,50 @@
+{
+  "weights": "models/best.pt",
+  "data": "datasets/rdd2022/data.yaml",
+  "imgsz": 640,
+  "device": "Tesla T4",
+  "evaluated_at": "2026-12-28T22:47:02+00:00",
+  "platform": "Linux-6.18.67+-x86_64-with-glibc2.39",
+  "overall": {
+    "precision": 0.6469,
+    "recall": 0.5996,
+    "map50": 0.6453,
+    "map50_95": 0.3433
+  },
+  "per_class": [
+    {
+      "class": "longitudinal_crack",
+      "precision": 0.6416,
+      "recall": 0.6692,
+      "map50": 0.6887,
+      "map50_95": 0.3901
+    },
+    {
+      "class": "transverse_crack",
+      "precision": 0.6324,
+      "recall": 0.6144,
+      "map50": 0.6492,
+      "map50_95": 0.3445
+    },
+    {
+      "class": "alligator_crack",
+      "precision": 0.6973,
+      "recall": 0.6627,
+      "map50": 0.7155,
+      "map50_95": 0.3983
+    },
+    {
+      "class": "pothole",
+      "precision": 0.6162,
+      "recall": 0.4522,
+      "map50": 0.5277,
+      "map50_95": 0.2404
+    }
+  ],
+  "latency_ms_per_image": {
+    "preprocess": 0.86,
+    "inference": 11.32,
+    "loss": 0.0,
+    "postprocess": 0.47
+  }
+}

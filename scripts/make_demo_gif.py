@@ -20,9 +20,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from terrapave import RoadDetector, draw_detections  # noqa: E402
 
 
-def sample_images(dataset, count):
+def sample_images(dataset, count, exclude=()):
     """Pick `count` evenly spaced validation images that contain at least one labelled defect."""
-    labels = [p for p in sorted((Path(dataset) / "labels" / "val").glob("*.txt")) if p.stat().st_size]
+    labels = [p for p in sorted((Path(dataset) / "labels" / "val").glob("*.txt"))
+              if p.stat().st_size and not p.name.startswith(tuple(exclude))]
     if not labels:
         raise FileNotFoundError(f"no labelled validation images under {dataset}")
     count = min(count, len(labels))
@@ -37,6 +38,8 @@ def main(argv=None):
     parser.add_argument("--data", default="datasets/rdd2022", help="Prepared YOLO dataset directory")
     parser.add_argument("--out", default="assets/demo.gif")
     parser.add_argument("--count", type=int, default=12)
+    parser.add_argument("--exclude", nargs="*", default=["United_States"],
+                        help="Countries to leave out (the US photos are copyrighted Google Street View images)")
     parser.add_argument("--conf", type=float, default=0.35)
     parser.add_argument("--size", type=int, default=480, help="Width and height of the GIF")
     parser.add_argument("--ms", type=int, default=1200, help="Milliseconds per photo")
@@ -49,7 +52,7 @@ def main(argv=None):
         parser.error(f"could not load {args.weights}")
 
     frames = []
-    for path in sample_images(args.data, args.count):
+    for path in sample_images(args.data, args.count, args.exclude):
         image = cv2.imread(str(path))
         result = detector.detect(image)
         annotated = draw_detections(image, result["detections"], result["road_quality"])

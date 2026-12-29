@@ -1,0 +1,24 @@
+{
+  "images": {
+    "train": 25037,
+    "val": 2786
+  },
+  "boxes": {
+    "alligator_crack": 9855,
+    "longitudinal_crack": 16020,
+    "pothole": 5997,
+    "transverse_crack": 8837
+  },
+  "skipped_labels": {
+    "Repair": 277,
+    "D44": 5057,
+    "D01": 179,
+    "D11": 45,
+    "D50": 3581,
+    "D43": 793,
+    "D0w0": 1,
+    "degenerate_box": 1
+  },
+  "missing_images": 0,
+  "empty_images": 8889
+}
