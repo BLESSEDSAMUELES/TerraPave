@@ -65,7 +65,7 @@ See the [roadmap](#roadmap).
 ```bash
 git clone https://github.com/BLESSEDSAMUELES/TerraPave.git
 cd TerraPave
-pip install -e ".[dev]"
+pip install -r requirements.txt   # exact versions that CI tests
 python -m pytest            # unit tests run without any model weights
 ```
 
@@ -206,7 +206,7 @@ tests/            unit tests (a fake YOLO model is used; no weights or network n
 | Phase | Scope | Status |
 | :--- | :--- | :---: |
 | A | Correctness fixes, RDD2022 train/eval pipeline, honest docs | 🟢 Done |
-| B | Engineering: `src/` layout, types + mypy, ruff, CI, lockfile, logging/config | 🟡 In progress: automatic tests, linting and type checks on every pull request |
+| B | Engineering: `src/` layout, types + mypy, ruff, CI, lockfile, logging/config | 🟡 In progress: automatic tests, linting and type checks on every pull request, pinned dependencies |
 | C | ML depth: ByteTrack de-duplication, metric defect area via homography, edge (ONNX/TensorRT) benchmarks | ⚪ Planned |
 | D | Service: FastAPI inference API, async video jobs, PostGIS geotagged defects, Docker, observability | ⚪ Planned |
 | E | Product: map dashboard, OSRM/GraphHopper routing, design docs | ⚪ Planned |
@@ -231,6 +231,13 @@ python -m pytest
 ruff check --fix .     # find mistakes and fix the simple ones
 ruff format .          # apply the code style
 mypy                   # check types (needs Python 3.10 or newer)
+```
+
+Exact dependency versions live in `constraints.txt`. After changing the dependencies in `pyproject.toml`, or to
+move to newer releases (`--upgrade`), regenerate it with [uv](https://docs.astral.sh/uv/) and commit the result:
+
+```bash
+uv pip compile pyproject.toml --extra dev --universal --python-version 3.9 --no-annotate -o constraints.txt
 ```
 
 ## License
