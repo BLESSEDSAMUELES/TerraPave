@@ -35,8 +35,7 @@ dev = [
 terrapave-demo = "terrapave.cli:main"
 
 [tool.setuptools.packages.find]
-where = ["."]
-include = ["terrapave*"]
+where = ["src"]
 
 [tool.setuptools.package-data]
 terrapave = ["py.typed"]
@@ -55,6 +54,7 @@ extend-exclude = ["notebooks", "*.md"]
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "RUF"]
 
 [tool.mypy]
+mypy_path = "src"
 packages = ["terrapave"]
 strict = true
 
