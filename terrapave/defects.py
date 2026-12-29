@@ -7,6 +7,8 @@ mapped onto them by ``scripts/prepare_rdd2022.py``.
 
 from typing import Optional
 
+from .types import Color
+
 # RDD2022 damage code -> TerraPave class name
 RDD2022_CLASS_MAP: dict[str, str] = {
     "D00": "longitudinal_crack",
@@ -33,7 +35,7 @@ SEVERITY_WEIGHTS: dict[str, float] = {
 DEFAULT_SEVERITY_WEIGHT = 0.10
 
 # BGR colours for rendering.
-CLASS_COLORS = {
+CLASS_COLORS: dict[str, Color] = {
     "pothole": (0, 0, 240),
     "manhole_subsidence": (0, 75, 255),
     "alligator_crack": (0, 140, 255),
@@ -42,7 +44,7 @@ CLASS_COLORS = {
     "crack": (0, 180, 255),
     "debris": (0, 220, 100),
 }
-NON_DEFECT_COLOR = (160, 160, 160)
+NON_DEFECT_COLOR: Color = (160, 160, 160)
 
 
 def match_defect(class_name: str) -> Optional[str]:
@@ -60,7 +62,7 @@ def severity_weight(class_name: str) -> float:
     return SEVERITY_WEIGHTS[key] if key else DEFAULT_SEVERITY_WEIGHT
 
 
-def class_color(class_name: str, is_defect: bool = True):
+def class_color(class_name: str, is_defect: bool = True) -> Color:
     if not is_defect:
         return NON_DEFECT_COLOR
     key = match_defect(class_name)

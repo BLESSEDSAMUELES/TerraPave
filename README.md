@@ -206,7 +206,7 @@ tests/            unit tests (a fake YOLO model is used; no weights or network n
 | Phase | Scope | Status |
 | :--- | :--- | :---: |
 | A | Correctness fixes, RDD2022 train/eval pipeline, honest docs | 🟢 Done |
-| B | Engineering: `src/` layout, types + mypy, ruff, CI, lockfile, logging/config | 🟡 In progress: automatic tests and linting on every pull request |
+| B | Engineering: `src/` layout, types + mypy, ruff, CI, lockfile, logging/config | 🟡 In progress: automatic tests, linting and type checks on every pull request |
 | C | ML depth: ByteTrack de-duplication, metric defect area via homography, edge (ONNX/TensorRT) benchmarks | ⚪ Planned |
 | D | Service: FastAPI inference API, async video jobs, PostGIS geotagged defects, Docker, observability | ⚪ Planned |
 | E | Product: map dashboard, OSRM/GraphHopper routing, design docs | ⚪ Planned |
@@ -230,6 +230,7 @@ same checks on every pull request:
 python -m pytest
 ruff check --fix .     # find mistakes and fix the simple ones
 ruff format .          # apply the code style
+mypy                   # check types (needs Python 3.10 or newer)
 ```
 
 ## License

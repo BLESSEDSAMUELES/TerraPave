@@ -6,12 +6,15 @@ on a webcam, a video file, or a synthetic road simulation.
 import argparse
 import logging
 import time
+from collections.abc import Sequence
+from typing import Optional
 
 import cv2
 import numpy as np
 
 from .analyzer import SustainabilityAnalyzer
 from .detector import RoadDetector
+from .types import Frame, FrameScore, Route
 from .utils import (
     calculate_road_quality_score,
     create_sustainability_dashboard,
@@ -23,14 +26,14 @@ logger = logging.getLogger("terrapave")
 
 # Placeholder alternatives for the [r] hotkey until real routing (OSRM/GraphHopper) is integrated.
 DEMO_CURRENT_ROUTE = {"distance_km": 10.0, "time_minutes": 15.0}
-DEMO_CANDIDATE_ROUTES = [
+DEMO_CANDIDATE_ROUTES: list[Route] = [
     {"name": "Route A (Smooth Highway)", "quality": 0.95, "distance_km": 11.2, "time_minutes": 14.0},
     {"name": "Route B (Standard Arterial)", "quality": 0.72, "distance_km": 9.8, "time_minutes": 15.5},
     {"name": "Route C (Short Degraded Road)", "quality": 0.42, "distance_km": 8.0, "time_minutes": 18.0},
 ]
 
 
-def build_parser():
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="TerraPave: road defect detection & eco-routing demo")
     parser.add_argument("--source", default="0", help="'0' for webcam, a video file path, or 'synthetic'")
     parser.add_argument(
@@ -52,7 +55,7 @@ def build_parser():
     return parser
 
 
-def print_route_suggestion(analyzer, road_quality):
+def print_route_suggestion(analyzer: SustainabilityAnalyzer, road_quality: float) -> None:
     suggestion = analyzer.suggest_alternative_route(
         road_quality,
         DEMO_CANDIDATE_ROUTES,
@@ -72,7 +75,7 @@ def print_route_suggestion(analyzer, road_quality):
     )
 
 
-def main(argv=None):
+def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO, format="[%(name)s] %(levelname)s %(message)s"
@@ -96,7 +99,7 @@ def main(argv=None):
 
     writer = None
     if args.output:
-        writer = cv2.VideoWriter(args.output, cv2.VideoWriter_fourcc(*"XVID"), 20.0, (frame_width, frame_height))
+        writer = cv2.VideoWriter(args.output, cv2.VideoWriter.fourcc(*"XVID"), 20.0, (frame_width, frame_height))
         logger.info("Saving annotated video to '%s'", args.output)
 
     if use_synthetic:
@@ -104,7 +107,7 @@ def main(argv=None):
     logger.info("Controls: [q] quit  [d] toggle dashboard  [r] eco-route suggestion")
 
     show_dashboard = not args.no_dashboard
-    results = {"detections": [], "road_quality": 1.0}
+    results: FrameScore = {"detections": [], "road_quality": 1.0}
     metrics = analyzer.estimate_segment(1.0, args.segment_km)
     frame_count = 0
     start_time = time.time()
@@ -114,7 +117,7 @@ def main(argv=None):
             frame_count += 1
             ran_inference = False
 
-            if use_synthetic:
+            if cap is None or detector is None:  # synthetic mode
                 frame, truth = generate_synthetic_road_frame(
                     frame_count, frame_width, frame_height, return_annotations=True
                 )
@@ -154,7 +157,7 @@ def main(argv=None):
             if args.headless:
                 continue
 
-            display = annotated
+            display: Frame = annotated
             if show_dashboard:
                 panel = create_sustainability_dashboard(analyzer, metrics)
                 display = np.vstack([annotated, cv2.resize(panel, (annotated.shape[1], 280))])
