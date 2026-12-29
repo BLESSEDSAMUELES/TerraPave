@@ -51,6 +51,9 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -yq libgl1
       - name: Install (CPU-only PyTorch, to skip the large CUDA download)
         run: python -m pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+      - name: Replace the editable install with a normal one
+        # So the tests also notice a file missing from the built package.
+        run: python -m pip install --no-deps --force-reinstall .
       - name: Check that the pinned libraries work together
         # The tests use a fake model, so run a real, untrained YOLO network once here.
         run: |

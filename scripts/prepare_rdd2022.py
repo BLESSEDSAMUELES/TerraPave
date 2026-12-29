@@ -12,7 +12,7 @@ Output:
     <out>/data.yaml
     <out>/stats.json
 
-Only the four main damage types are kept (D00, D10, D20, D40); see terrapave/defects.py.
+Only the four main damage types are kept (D00, D10, D20, D40); see src/terrapave/defects.py.
 The train/val split is deterministic (hash of country + file stem), so re-running produces
 the same split on any machine.
 
@@ -24,12 +24,10 @@ import argparse
 import hashlib
 import json
 import shutil
-import sys
 import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from terrapave.defects import DEFECT_CLASSES, RDD2022_CLASS_MAP
 
 IMAGE_EXTS = (".jpg", ".jpeg", ".png")
