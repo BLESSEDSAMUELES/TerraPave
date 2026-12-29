@@ -36,6 +36,9 @@ datasets/
 runs/
 reports/*.json
 !reports/.gitkeep
+!reports/model_card.json
+!reports/dataset_stats.json
+terrapave_results*.zip
 *.egg-info/
 build/
 dist/

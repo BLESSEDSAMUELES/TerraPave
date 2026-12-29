@@ -58,6 +58,14 @@ class TestRendering(unittest.TestCase):
         self.assertTrue((annotated != 0).any())
         self.assertFalse(frame.any(), "input frame must not be modified")
 
+    def test_quality_label_stays_inside_its_box(self):
+        frame = np.zeros((480, 640, 3), np.uint8)
+        for quality in (1.0, 0.75, 0.6, 0.1):
+            annotated = draw_detections(frame, [], quality)
+            white = (annotated[14:49, :440] == 255).all(axis=2)
+            border = (annotated[30, :440] != 0).any(axis=1).nonzero()[0].max()
+            self.assertLess(white.any(axis=0).nonzero()[0].max(), border - 2)
+
     def test_simulated_watermark(self):
         frame = np.zeros((480, 640, 3), np.uint8)
         plain = draw_detections(frame, [], 1.0)

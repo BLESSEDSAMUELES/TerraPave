@@ -89,11 +89,13 @@ def draw_detections(frame, detections, road_quality, simulated=False):
 
     # Top HUD Bar for Road Quality
     hud_color = (0, 220, 0) if road_quality >= 0.75 else (0, 180, 255) if road_quality >= 0.50 else (0, 0, 240)
-    cv2.rectangle(annotated, (10, 10), (280, 52), (20, 20, 20), -1)
-    cv2.rectangle(annotated, (10, 10), (280, 52), hud_color, 2)
-
     status_text = "PRISTINE" if road_quality >= 0.85 else "GOOD" if road_quality >= 0.70 else "MODERATE" if road_quality >= 0.50 else "DEGRADED"
-    cv2.putText(annotated, f"TerraPave PQI: {road_quality:.2f} ({status_text})", (20, 38),
+    hud_text = f"TerraPave PQI: {road_quality:.2f} ({status_text})"
+    (text_width, _), _ = cv2.getTextSize(hud_text, cv2.FONT_HERSHEY_SIMPLEX, 0.55, 2)
+    hud_right = 30 + text_width
+    cv2.rectangle(annotated, (10, 10), (hud_right, 52), (20, 20, 20), -1)
+    cv2.rectangle(annotated, (10, 10), (hud_right, 52), hud_color, 2)
+    cv2.putText(annotated, hud_text, (20, 38),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 2, cv2.LINE_AA)
 
     # Wall-clock time of processing (no GPS integration yet).
