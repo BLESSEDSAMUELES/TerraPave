@@ -24,8 +24,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# ruff is pinned so that everyone and CI format code the same way.
-dev = ["pytest>=7.0", "ruff==0.17.8"]
+# ruff and mypy are pinned so that everyone and CI get the same results.
+dev = [
+    "pytest>=7.0",
+    "ruff==0.17.8",
+    "mypy==2.5.0; python_version >= '3.10'",  # mypy itself no longer runs on 3.9
+]
 
 [project.scripts]
 terrapave-demo = "terrapave.cli:main"
@@ -33,6 +37,9 @@ terrapave-demo = "terrapave.cli:main"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["terrapave*"]
+
+[tool.setuptools.package-data]
+terrapave = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -46,3 +53,13 @@ extend-exclude = ["notebooks", "*.md"]
 [tool.ruff.lint]
 # Errors, warnings, unused code, import order, likely bugs, modern syntax, simplifications.
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "RUF"]
+
+[tool.mypy]
+packages = ["terrapave"]
+strict = true
+
+[[tool.mypy.overrides]]
+# Treated as untyped: following them is slow, and they are not needed to check this package.
+module = ["ultralytics.*", "torch.*"]
+ignore_missing_imports = true
+follow_imports = "skip"

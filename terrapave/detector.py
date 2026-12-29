@@ -9,10 +9,13 @@ anything else (e.g. cars and people from a COCO fallback model) is reported but 
 import logging
 import os
 from collections import deque
+from collections.abc import Iterable
+from typing import Any, Optional
 
 import numpy as np
 
 from .defects import match_defect
+from .types import Detection, DetectionResult, Frame, FrameScore
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +24,9 @@ class RoadDetector:
     FALLBACK_MODEL = "yolov8n.pt"
     HISTORY_SIZE = 30
 
-    def __init__(self, model_path="models/best.pt", conf_threshold=0.35, model=None):
+    def __init__(
+        self, model_path: Optional[str] = "models/best.pt", conf_threshold: float = 0.35, model: Any = None
+    ) -> None:
         """
         Args:
             model_path (str): Path to trained road-defect YOLO weights.
@@ -36,9 +41,9 @@ class RoadDetector:
         else:
             self.model, self.is_custom_model = self._load_model(model_path)
         self.class_names = self._resolve_class_names()
-        self.detection_history = deque(maxlen=self.HISTORY_SIZE)
+        self.detection_history: deque[FrameScore] = deque(maxlen=self.HISTORY_SIZE)
 
-    def _load_model(self, model_path):
+    def _load_model(self, model_path: Optional[str]) -> tuple[Any, bool]:
         """Load custom weights, falling back to the generic COCO YOLOv8n model."""
         from ultralytics import YOLO
 
@@ -58,7 +63,7 @@ class RoadDetector:
         )
         return YOLO(self.FALLBACK_MODEL), False
 
-    def _resolve_class_names(self):
+    def _resolve_class_names(self) -> list[str]:
         names = getattr(self.model, "names", None)
         if isinstance(names, dict):
             return [names[i] for i in sorted(names)]
@@ -67,7 +72,7 @@ class RoadDetector:
         return []
 
     @staticmethod
-    def validate_frame(frame):
+    def validate_frame(frame: Optional[Frame]) -> Frame:
         """Ensure the frame is a non-empty HxWx3 array. Frames are passed to YOLO as BGR."""
         if frame is None or not isinstance(frame, np.ndarray) or frame.size == 0:
             raise ValueError("Input frame is empty or invalid.")
@@ -75,7 +80,7 @@ class RoadDetector:
             raise ValueError(f"Expected an HxWx3 BGR frame, got shape {frame.shape}.")
         return frame
 
-    def detect(self, frame):
+    def detect(self, frame: Frame) -> DetectionResult:
         """
         Detect road defects in a BGR video frame.
 
@@ -100,9 +105,9 @@ class RoadDetector:
             "is_custom_model": self.is_custom_model,
         }
 
-    def parse_detections(self, results, frame_shape):
+    def parse_detections(self, results: Any, frame_shape: tuple[int, ...]) -> list[Detection]:
         """Convert YOLO results into detection dictionaries."""
-        detections = []
+        detections: list[Detection] = []
         if not results:
             return detections
 
@@ -137,14 +142,14 @@ class RoadDetector:
         return detections
 
     @staticmethod
-    def get_detection_summary(detections):
+    def get_detection_summary(detections: Iterable[Detection]) -> tuple[dict[str, int], float]:
         """
         Count detections per class and compute an aggregate severity score over defects only.
 
         Returns:
             tuple: (counts by class name, total severity score)
         """
-        summary = {}
+        summary: dict[str, int] = {}
         severity_score = 0.0
         for det in detections:
             cname = det["class_name"].lower()

@@ -2,12 +2,16 @@
 TerraPave Visualization, Quality Scoring, and Synthetic Testing Utilities
 """
 
+from collections.abc import Iterable
 from datetime import datetime
+from typing import Literal, Union, overload
 
 import cv2
 import numpy as np
 
+from .analyzer import SustainabilityAnalyzer
 from .defects import class_color, match_defect, severity_weight
+from .types import Detection, Frame, SegmentMetrics
 
 # Reference defect size as a fraction of the frame (~10k px on a 640x480 frame).
 REFERENCE_AREA_RATIO = 0.03
@@ -15,13 +19,13 @@ REFERENCE_AREA_RATIO = 0.03
 _LEGACY_FRAME_AREA = 640.0 * 480.0
 
 
-def _is_defect(detection):
+def _is_defect(detection: Detection) -> bool:
     if "is_defect" in detection:
         return bool(detection["is_defect"])
     return match_defect(detection["class_name"]) is not None
 
 
-def calculate_road_quality_score(detections):
+def calculate_road_quality_score(detections: Iterable[Detection]) -> float:
     """
     Pavement Quality Index (PQI) in [0, 1] from detected defects (1.0 = no visible defects).
 
@@ -44,7 +48,9 @@ def calculate_road_quality_score(detections):
     return float(np.clip(1.0 - total_penalty, 0.0, 1.0))
 
 
-def draw_detections(frame, detections, road_quality, simulated=False):
+def draw_detections(
+    frame: Frame, detections: Iterable[Detection], road_quality: float, simulated: bool = False
+) -> Frame:
     """
     Render defect bounding boxes, labels, and quality HUD onto the video frame.
 
@@ -117,7 +123,7 @@ def draw_detections(frame, detections, road_quality, simulated=False):
     return annotated
 
 
-def create_sustainability_dashboard(analyzer, current_metrics):
+def create_sustainability_dashboard(analyzer: SustainabilityAnalyzer, current_metrics: SegmentMetrics) -> Frame:
     """
     Render a sleek dark-themed telemetry dashboard with real-time eco metrics.
 
@@ -271,7 +277,17 @@ def create_sustainability_dashboard(analyzer, current_metrics):
     return panel
 
 
-def generate_synthetic_road_frame(frame_index=0, width=640, height=480, return_annotations=False):
+@overload
+def generate_synthetic_road_frame(
+    frame_index: int = ..., width: int = ..., height: int = ..., return_annotations: Literal[False] = ...
+) -> Frame: ...
+@overload
+def generate_synthetic_road_frame(
+    frame_index: int = ..., width: int = ..., height: int = ..., *, return_annotations: Literal[True]
+) -> tuple[Frame, list[Detection]]: ...
+def generate_synthetic_road_frame(
+    frame_index: int = 0, width: int = 640, height: int = 480, return_annotations: bool = False
+) -> Union[Frame, tuple[Frame, list[Detection]]]:
     """
     Generate a synthetic road frame with perspective lanes and a moving pothole.
 
@@ -287,7 +303,7 @@ def generate_synthetic_road_frame(frame_index=0, width=640, height=480, return_a
     Returns:
         numpy.ndarray, or (numpy.ndarray, list) when ``return_annotations`` is True.
     """
-    annotations = []
+    annotations: list[Detection] = []
     frame = np.ones((height, width, 3), dtype=np.uint8)
     # Asphalt gradient
     for y in range(height):

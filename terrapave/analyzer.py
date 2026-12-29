@@ -4,8 +4,12 @@ Calculates fuel consumption penalties, excess emissions, carbon reduction, and o
 """
 
 from collections import deque
+from collections.abc import Sequence
+from typing import Optional
 
 import numpy as np
+
+from .types import Route, RouteSuggestion, ScoredRoute, SegmentMetrics, TripMetrics
 
 
 class SustainabilityAnalyzer:
@@ -14,7 +18,7 @@ class SustainabilityAnalyzer:
     CO2_PER_LITER_GASOLINE = 2.31  # kg CO2 emitted per liter of gasoline combusted
     ANNUAL_TREE_CO2_ABSORPTION_KG = 21.77  # Average kg CO2 sequestered per mature urban tree/year
 
-    def __init__(self, base_fuel_rate=DEFAULT_FUEL_CONSUMPTION_BASE):
+    def __init__(self, base_fuel_rate: float = DEFAULT_FUEL_CONSUMPTION_BASE) -> None:
         """
         Initialize the sustainability & fuel efficiency analyzer.
 
@@ -22,16 +26,16 @@ class SustainabilityAnalyzer:
             base_fuel_rate (float): Base vehicle fuel consumption in L/100km on perfect pavement.
         """
         self.base_fuel_rate = float(base_fuel_rate)
-        self.fuel_wasted_history = deque(maxlen=200)
-        self.fuel_saved_history = deque(maxlen=200)
-        self.co2_reduced_history = deque(maxlen=200)
-        self.route_quality_history = deque(maxlen=200)
+        self.fuel_wasted_history: deque[float] = deque(maxlen=200)
+        self.fuel_saved_history: deque[float] = deque(maxlen=200)
+        self.co2_reduced_history: deque[float] = deque(maxlen=200)
+        self.route_quality_history: deque[float] = deque(maxlen=200)
 
     # Upper bound of the fuel penalty on the worst pavement (heuristic, not empirically calibrated).
     MAX_ROUGHNESS_FUEL_PENALTY = 0.35
     REROUTE_QUALITY_THRESHOLD = 0.70
 
-    def estimate_segment(self, road_quality, distance_km=10.0):
+    def estimate_segment(self, road_quality: float, distance_km: float = 10.0) -> SegmentMetrics:
         """
         Estimate fuel use and excess emissions for a segment. Pure: does not touch history.
 
@@ -68,7 +72,7 @@ class SustainabilityAnalyzer:
             ),
         }
 
-    def calculate_route_efficiency(self, current_road_quality, distance_km=10.0):
+    def calculate_route_efficiency(self, current_road_quality: float, distance_km: float = 10.0) -> SegmentMetrics:
         """
         Estimate a driven segment and record it in the trip history.
 
@@ -82,8 +86,12 @@ class SustainabilityAnalyzer:
         return metrics
 
     def suggest_alternative_route(
-        self, current_quality, available_routes, current_distance_km=10.0, current_time_minutes=15.0
-    ):
+        self,
+        current_quality: float,
+        available_routes: Sequence[Route],
+        current_distance_km: float = 10.0,
+        current_time_minutes: float = 15.0,
+    ) -> Optional[RouteSuggestion]:
         """
         Rank candidate routes to the same destination against the current route.
 
@@ -104,7 +112,7 @@ class SustainabilityAnalyzer:
         ref_time = max(0.1, float(current_time_minutes))
         ref_dist = max(0.01, float(current_distance_km))
 
-        scored_routes = []
+        scored_routes: list[ScoredRoute] = []
         for route in available_routes:
             quality = float(np.clip(route.get("quality", 0.5), 0.0, 1.0))
             dist = max(0.01, float(route.get("distance_km", ref_dist)))
@@ -153,7 +161,7 @@ class SustainabilityAnalyzer:
             "improvement_potential": round(float(best_route.get("quality", 0.5)) - float(current_quality), 3),
         }
 
-    def get_sustainability_metrics(self):
+    def get_sustainability_metrics(self) -> TripMetrics:
         """Get aggregate fleet and trip sustainability metrics."""
         total_wasted = float(sum(self.fuel_wasted_history)) if self.fuel_wasted_history else 0.0
         total_saved = float(sum(self.fuel_saved_history)) if self.fuel_saved_history else 0.0
